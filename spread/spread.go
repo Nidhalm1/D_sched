@@ -39,14 +39,18 @@ func (p *PullSpreadStrategy) Spread(_ model.GossipMessage, peers []string) {
 		go func(url string) {
 			resp, err := http.Get(url + "/health")
 			if err != nil {
-				log.Printf("[ERROR] Failed to pull gossip from %s: %v", url, err)
+				log.Printf("[ERROR] Failed to pull gossip ", url, err)
 				return
 			}
 			defer resp.Body.Close()
 			body, _ := io.ReadAll(resp.Body) // on lit l'etat body 
-			//var state map[String]bool
-			//json.Unmarshal(body,&state)
-			//controller.UpdateNodeHealth(state)
+			var state map[String]bool
+			if err := json.Unmarshal(body,&state) ; err ==nil {
+				controller.UpdateNodeHealth(state)
+			}
+			else{
+				log.Printf("[ERROR] Failed to update from %s: %v", url, err)
+			}
 			log.Printf("[PULL] Pulled gossip from %s → %s", url, string(body))
 		}(peer)
 	}
