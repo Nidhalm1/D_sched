@@ -1,0 +1,13 @@
+Comment ca arrvie initilisation noeud 
+et commet ca passe a false apres 
+
+comment savoir i un apir s'est ajouté 
+
+
+
+
+upadte les noaud avec un time pour chaque noeud
+
+
+
+
