@@ -44,9 +44,9 @@ func (p *PullSpreadStrategy) Spread(_ model.GossipMessage, peers []string) {
 			}
 			defer resp.Body.Close()
 			body, _ := io.ReadAll(resp.Body) // on lit l'etat body 
-			var state map[String]bool
-			json.Unmarshal(body,&state)
-			controller.UpdateNodeHealth(state)
+			//var state map[String]bool
+			//json.Unmarshal(body,&state)
+			//controller.UpdateNodeHealth(state)
 			log.Printf("[PULL] Pulled gossip from %s → %s", url, string(body))
 		}(peer)
 	}
