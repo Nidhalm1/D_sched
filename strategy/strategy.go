@@ -8,14 +8,17 @@ import (
 	"time"
 )
 
-type GossipStrategy interface {
-	GenerateMessage(state map[string]bool) model.GossipMessage
-	Merge(local map[string]bool, incoming model.GossipMessage) map[string]bool
-}
+// Local alias so we can use NodeState without the `model.` prefix.
+type NodeState = model.NodeState
 
 type AntiEntropyStrategy struct{}
 
-func (a *AntiEntropyStrategy) GenerateMessage(state map[string]bool) model.GossipMessage {
+type GossipStrategy interface {
+	GenerateMessage(state map[string]*NodeState) model.GossipMessage
+	Merge(local map[string]*NodeState, incoming model.GossipMessage) map[string]*NodeState
+}
+
+func (a *AntiEntropyStrategy) GenerateMessage(state map[string]*NodeState) model.GossipMessage {
 	log.Printf("[STRATEGY] Anti-Entropy generating full state gossip: %v", state)
 	return model.GossipMessage{
 		SenderID:   config.SelfID,
@@ -24,19 +27,21 @@ func (a *AntiEntropyStrategy) GenerateMessage(state map[string]bool) model.Gossi
 		Config:     *config.CurrentConfig,
 	}
 }
-func (a *AntiEntropyStrategy) Merge(_ map[string]bool, incoming model.GossipMessage) map[string]bool {
+func (a *AntiEntropyStrategy) Merge(_ map[string]*NodeState, incoming model.GossipMessage) map[string]*NodeState {
 	return incoming.NodeHealth
 }
 
 type RumorMongeringStrategy struct{}
 
-func (r *RumorMongeringStrategy) GenerateMessage(state map[string]bool) model.GossipMessage {
-	partial := map[string]bool{}
+func (r *RumorMongeringStrategy) GenerateMessage(state map[string]*NodeState) model.GossipMessage {
+	partial := map[string]*NodeState{}
 	for k, v := range state {
 		if rand.Intn(2) == 0 {
 			partial[k] = v
 		}
 	}
+	partial[config.SelfID.String()].Port = config.Port
+	partial[config.SelfID.String()].Charge = rand.Intn(100) // Valeur aléatoire entre 0 et 99
 	log.Printf("[STRATEGY] Rumor-Mongering generating partial gossip: %v", partial)
 	return model.GossipMessage{
 		SenderID:   config.SelfID,
@@ -44,8 +49,8 @@ func (r *RumorMongeringStrategy) GenerateMessage(state map[string]bool) model.Go
 		NodeHealth: partial,
 		Config:     *config.CurrentConfig,
 	}
-}// update le truc 
-func (r *RumorMongeringStrategy) Merge(local map[string]bool, incoming model.GossipMessage) map[string]bool {
+} // update le truc
+func (r *RumorMongeringStrategy) Merge(local map[string]*NodeState, incoming model.GossipMessage) map[string]*NodeState {
 	for k, v := range incoming.NodeHealth {
 		local[k] = v
 	}
@@ -54,8 +59,9 @@ func (r *RumorMongeringStrategy) Merge(local map[string]bool, incoming model.Gos
 
 type AggregationStrategy struct{}
 
-func (a *AggregationStrategy) GenerateMessage(state map[string]bool) model.GossipMessage {
-	summary := map[string]bool{"healthy": len(state) > 0}
+func (a *AggregationStrategy) GenerateMessage(state map[string]*NodeState) model.GossipMessage {
+	// Build a simple summary NodeState for "healthy" key. Other fields are left zero-valued.
+	summary := map[string]*NodeState{"healthy": {Health: len(state) > 0}}
 	log.Printf("[STRATEGY] Aggregation generating summary gossip: %v", summary)
 	return model.GossipMessage{
 		SenderID:   config.SelfID,
@@ -64,7 +70,7 @@ func (a *AggregationStrategy) GenerateMessage(state map[string]bool) model.Gossi
 		Config:     *config.CurrentConfig,
 	}
 }
-func (a *AggregationStrategy) Merge(local map[string]bool, incoming model.GossipMessage) map[string]bool {
+func (a *AggregationStrategy) Merge(local map[string]*NodeState, incoming model.GossipMessage) map[string]*NodeState {
 	return local
 }
 

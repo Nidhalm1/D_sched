@@ -3,6 +3,7 @@ package spread
 import (
 	"bytes"
 	"encoding/json"
+	"gossip-protocol/controller"
 	"gossip-protocol/model"
 	"io"
 	"log"
@@ -12,7 +13,7 @@ import (
 type SpreadStrategy interface {
 	Spread(msg model.GossipMessage, peers []string)
 }
-
+type NodeState = model.NodeState
 type PushSpreadStrategy struct{}
 
 func (p *PushSpreadStrategy) Spread(msg model.GossipMessage, peers []string) {
@@ -26,7 +27,7 @@ func (p *PushSpreadStrategy) Spread(msg model.GossipMessage, peers []string) {
 				log.Printf("[ERROR] Failed to send gossip to %s: %v", url, err)
 				return
 			}
-			defer resp.Body.Close() //on ferme la connexion une fois fini
+			defer resp.Body.Close()                                 //on ferme la connexion une fois fini
 			log.Printf("[ACK] Gossip sent successfully to %s", url) // on fait rien avec la rep
 		}(peer)
 	}
@@ -43,12 +44,11 @@ func (p *PullSpreadStrategy) Spread(_ model.GossipMessage, peers []string) {
 				return
 			}
 			defer resp.Body.Close()
-			body, _ := io.ReadAll(resp.Body) // on lit l'etat body 
-			var state map[String]bool
-			if err := json.Unmarshal(body,&state) ; err ==nil {
+			body, _ := io.ReadAll(resp.Body) // on lit l'etat body
+			var state map[string]*NodeState
+			if err := json.Unmarshal(body, &state); err == nil {
 				controller.UpdateNodeHealth(state)
-			}
-			else{
+			} else {
 				log.Printf("[ERROR] Failed to update from %s: %v", url, err)
 			}
 			log.Printf("[PULL] Pulled gossip from %s → %s", url, string(body))

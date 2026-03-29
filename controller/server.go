@@ -4,7 +4,6 @@ import (
 	"gossip-protocol/config"
 	"gossip-protocol/model"
 	"log"
-	"maps"
 	"math/rand"
 	"net/http"
 	"sync"
@@ -12,8 +11,10 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+type NodeState = model.NodeState
+
 var (
-	nodeHealth   = map[string]bool{}
+	nodeHealth   = map[string]*NodeState{}
 	nodeHealthMu sync.RWMutex
 	configLock   sync.RWMutex
 )
@@ -34,17 +35,16 @@ func StartHTTPServer() {
 			return
 		}
 		log.Printf("[RECV] Gossip received from %s | Health: %v", msg.SenderID, msg.NodeHealth)
-
 		UpdateNodeHealth(msg.NodeHealth)
 		UpdateConfigIfNewer(msg.Config)
-		nodeHealth[msg.SenderID.String()] = true // car formcemnt celui qui m'envoie 
+		nodeHealth[msg.SenderID.String()].Health = true // car formcemnt celui qui m'envoie
 		log.Printf("[STATE] Node health updated: %v", nodeHealth)
 
-		c.JSON(http.StatusOK, gin.H{"status": "received"}) // celui qui la recois elle est traité ou ? 
+		c.JSON(http.StatusOK, gin.H{"status": "received"}) // celui qui la recois elle est traité ou ?
 	})
 
 	// Peer join endpoint
-	r.POST("/join", func(c *gin.Context) {// recois {"url": "http://localhost:8080"} par exemple
+	r.POST("/join", func(c *gin.Context) { // recois {"url": "http://localhost:8080"} par exemple
 		var peer struct {
 			URL string `json:"url"` // URL vaut "http://localhost:8080" par exemple
 		}
@@ -65,11 +65,11 @@ func StartHTTPServer() {
 	r.Run(":" + config.Port) // demarre le serveur sur ce port
 }
 
-func GetNodeHealth() map[string]bool {
-	nodeHealthMu.RLock() // prendre le verrou au debut
-	defer nodeHealthMu.RUnlock() // le relacher à la fin de lecture 
+func GetNodeHealth() map[string]*NodeState {
+	nodeHealthMu.RLock()         // prendre le verrou au debut
+	defer nodeHealthMu.RUnlock() // le relacher à la fin de lecture
 
-	copy := make(map[string]bool)
+	copy := make(map[string]*NodeState)
 	i := 0
 	for k, v := range nodeHealth {
 		copy[k] = v
@@ -81,12 +81,20 @@ func GetNodeHealth() map[string]bool {
 	return copy
 }
 
-func UpdateNodeHealth(newHealth map[string]bool) { // car là on envoie tt la list emais si on envoie autre chose ca marhce pas 
+func UpdateNodeHealth(newHealth map[string]*NodeState) { // car là on envoie tt la list emais si on envoie autre chose ca marhce pas
 	nodeHealthMu.Lock()
 	defer nodeHealthMu.Unlock()
-	maps.Copy(nodeHealth, newHealth)
+	for k, v := range newHealth {
+		if _, exists := nodeHealth[k]; !exists { // si existe deja
+			nodeHealth[k] = v
+		} else {
+			nodeHealth[k].Charge = v.Charge
+			nodeHealth[k].Health = v.Health
+			nodeHealth[k].Port = v.Port
+			nodeHealth[k].LastUpdate = v.LastUpdate
+		}
+	}
 }
-
 func UpdateConfigIfNewer(cfg config.GossipConfig) {
 	configLock.Lock()
 	defer configLock.Unlock()

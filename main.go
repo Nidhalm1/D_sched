@@ -34,8 +34,7 @@ func init() {
 	}
 }
 
-func main() 	// Load default gossip configuration
-{
+func main() { // Load default gossip configuration
 	cfg := config.DefaultConfig()
 	config.Port = *port
 
@@ -51,10 +50,10 @@ func main() 	// Load default gossip configuration
 	// Announce to peers that we are joining
 	for _, peer := range config.Peers {
 		go func(url string) {
-			joinPayload := map[string]string{"url": "http://localhost:" + config.Port} 
+			joinPayload := map[string]string{"url": "http://localhost:" + config.Port}
 			data, _ := json.Marshal(joinPayload) // acant d'envoyé à chaque fois faire marshel?
 
-			resp, err := http.Post(url+"/join", "application/json", bytes.NewBuffer(data))// avec post tjrs type ? 
+			resp, err := http.Post(url+"/join", "application/json", bytes.NewBuffer(data)) // avec post tjrs type ?
 			if err != nil {
 				log.Printf("⚠️ Failed to join peer %s: %v", url, err)
 				return
@@ -68,7 +67,7 @@ func main() 	// Load default gossip configuration
 	ticker := time.NewTicker(cfg.Interval)
 	defer ticker.Stop()
 
-	for range ticker.C { 
+	for range ticker.C {
 		state := controller.GetNodeHealth()
 
 		msg := gossipStrategy.GenerateMessage(state)
